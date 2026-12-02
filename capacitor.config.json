@@ -1,0 +1,6 @@
+{
+  "appId": "com.estudiopro.app",
+  "appName": "Estudio Pro",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}

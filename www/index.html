@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Integral de Estudio Pro - Ciclos de 8 Fases</title>
+    <meta name="theme-color" content="#4361ee">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Estudio Pro">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+    <link rel="apple-touch-icon" href="./icon-192.png">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #4361ee;
+            --secondary: #3a0ca3;
+            --success: #4cc9f0;
+            --danger: #f72585;
+            --warning: #fca311;
+            --info: #7209b7;
+            --light: #f8f9fa;
+            --dark: #212529;
+            --background: #f0f2f5;
+            --surface: #ffffff;
+            --text-primary: #333333;
+            --text-secondary: #6c757d;
+            --border-radius: 16px;
+            --shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+
+        body { background-color: var(--background); color: var(--text-primary); line-height: 1.6; padding-bottom: 20px; }
+
+        nav {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: #fff; padding: 16px; display: flex; justify-content: center;
+            gap: 12px; box-shadow: var(--shadow); margin-bottom: 20px; flex-wrap: wrap;
+        }
+
+        nav button {
+            cursor: pointer; padding: 10px 20px; border: none; border-radius: 20px;
+            background: rgba(255, 255, 255, 0.2); color: white; font-weight: 600;
+            transition: all 0.2s ease; backdrop-filter: blur(10px);
+        }
+
+        nav button:hover { background: rgba(255, 255, 255, 0.3); transform: translateY(-2px); }
+
+        #btnNotifyPerm {
+            background: rgba(252, 163, 17, 0.92);
+            color: #fff;
+        }
+
+        section { display: none; padding: 20px; max-width: 1000px; margin: auto; }
+        .active { display: block; animation: fadeIn 0.4s ease; }
+
+        .card {
+            background: var(--surface); padding: 20px; margin-bottom: 16px;
+            border-radius: var(--border-radius); box-shadow: var(--shadow);
+            transition: all 0.2s ease;
+        }
+
+        .flex-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+        .bar {
+            height: 20px; background: linear-gradient(90deg, var(--success), #2ecc71);
+            margin: 8px 0; border-radius: 12px; transition: all 0.3s ease;
+        }
+
+        /* Botones Estilizados */
+        button { cursor: pointer; padding: 8px 16px; border: none; border-radius: 20px; font-weight: 600; transition: all 0.2s ease; }
+        .btn-add { background: var(--primary); color: white; }
+        .btn-eval { background: var(--warning); color: white; }
+        .btn-check { background: var(--success); color: white; }
+        .btn-del { background: var(--danger); color: white; }
+
+        input, select { padding: 10px; border: 1px solid #ddd; border-radius: 8px; margin: 4px; }
+
+        #timer {
+            font-size: 3rem; font-weight: 700; margin: 20px 0;
+            font-family: 'Courier New', monospace; color: white;
+        }
+
+        .timer-container {
+            text-align: center; padding: 30px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border-radius: var(--border-radius); color: white;
+        }
+
+        .badge { padding: 4px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; }
+        .badge-alta { background: var(--danger); color: white; }
+        .badge-media { background: var(--warning); color: white; }
+        .badge-baja { background: var(--success); color: white; }
+
+        /* ================= ALERTAS FLOTANTES REDONDEADAS ================= */
+        .floating-alerts-container {
+            position: fixed;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 9999;
+            width: min(94%, 460px);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: none;
+        }
+
+        .alert-pill {
+            pointer-events: auto;
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(12px);
+            border-radius: 22px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+            border: 1px solid rgba(0, 0, 0, 0.06);
+            overflow: hidden;
+            animation: slideDownFade 0.28s ease;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .alert-pill.urgentes {
+            border-left: 6px solid var(--danger);
+        }
+
+        .alert-pill.repasos {
+            border-left: 6px solid var(--info);
+        }
+
+        .alert-pill-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            cursor: pointer;
+            user-select: none;
+            gap: 10px;
+        }
+
+        .alert-pill-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 700;
+            font-size: 0.95rem;
+            color: var(--dark);
+        }
+
+        .alert-pill.urgentes .alert-icon { color: var(--danger); }
+        .alert-pill.repasos .alert-icon { color: var(--info); }
+
+        .alert-count {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 24px;
+            height: 24px;
+            padding: 0 8px;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .alert-pill.urgentes .alert-count { background: var(--danger); }
+        .alert-pill.repasos .alert-count { background: var(--info); }
+
+        .alert-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .alert-chevron {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            transition: transform 0.25s ease;
+        }
+
+        .alert-pill.expanded .alert-chevron {
+            transform: rotate(180deg);
+        }
+
+        .alert-close {
+            width: 28px;
+            height: 28px;
+            padding: 0;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.06);
+            color: var(--text-secondary);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            line-height: 1;
+        }
+
+        .alert-close:hover {
+            background: rgba(0, 0, 0, 0.14);
+            color: var(--dark);
+        }
+
+        .alert-pill-body {
+            display: none;
+            padding: 0 16px 14px 16px;
+            border-top: 1px solid rgba(0, 0, 0, 0.06);
+            max-height: 220px;
+            overflow-y: auto;
+        }
+
+        .alert-pill.expanded .alert-pill-body {
+            display: block;
+        }
+
+        .alert-list {
+            list-style: none;
+            margin-top: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .alert-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 10px;
+            border-radius: 12px;
+            background: var(--light);
+            font-size: 0.88rem;
+            cursor: pointer;
+        }
+
+        .alert-item:hover {
+            background: #e9ecef;
+        }
+
+        .alert-item small {
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes slideDownFade { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div id="floatingAlerts" class="floating-alerts-container" aria-live="polite"></div>
+
+<nav>
+    <button onclick="show('inicio')"><i class="fas fa-home"></i> Inicio</button>
+    <button onclick="show('tareas')"><i class="fas fa-tasks"></i> Tareas</button>
+    <button onclick="show('comprension')"><i class="fas fa-brain"></i> Comprensión</button>
+    <button onclick="show('repasos')"><i class="fas fa-redo"></i> Repasos</button>
+    <button id="btnNotifyPerm" onclick="solicitarPermisoNotificaciones()" style="display:none">
+        <i class="fas fa-bell"></i> Activar avisos
+    </button>
+</nav>
+
+<section id="inicio" class="active">
+    <h3><i class="fas fa-clock"></i> Cronómetro</h3>
+    <div class="card timer-container">
+        <div id="timer">00:00:00</div>
+        <button onclick="startTimer()"><i class="fas fa-play"></i> Iniciar</button>
+        <button onclick="stopTimer()"><i class="fas fa-stop"></i> Finalizar</button>
+        <button onclick="resetTimer()"><i class="fas fa-redo"></i> Reiniciar</button>
+    </div>
+    
+    <h3><i class="fas fa-chart-bar"></i> Concentración semanal</h3>
+    <div id="grafica" class="card"></div>
+    
+    <h3><i class="fas fa-exclamation-triangle"></i> Tareas urgentes</h3>
+    <div id="inicioTareas" class="card"></div>
+    
+    <h3><i class="fas fa-history"></i> Repasos de hoy</h3>
+    <div id="inicioRepasos" class="card" ></div>
+</section>
+
+<section id="tareas">
+    <h3>Gestión de Tareas</h3>
+    <div class="card">
+        <input id="tTitulo" placeholder="Título">
+        <select id="tPrio">
+            <option value="alta">alta</option>
+            <option value="media">media</option>
+            <option value="baja">baja</option>
+        </select>
+        <input type="date" id="tFecha">
+        <button class="btn-add" onclick="addTask()">Añadir</button>
+    </div>
+    <h4>Pendientes</h4><div id="listaPend" class="card"></div>
+    <h4>Completadas</h4><div id="listaDone" class="card"></div>
+</section>
+
+<section id="comprension">
+    <h3>Sistema de Comprensión</h3>
+    <div class="card">
+        <input id="cNombre" placeholder="Nuevo Curso" style="width:70%">
+        <button class="btn-add" onclick="addCurso()">Añadir curso</button>
+    </div>
+    <h4> Gestión de estudio</h4>
+    <div id="listaCursos" class="card" ></div>
+    <h4>📜 Historial de comprensión</h4>
+    <div id="histComprension" class="card"></div>
+</section>
+
+<section id="repasos">
+    <h3>Programar Repasos (Ciclo de 8)</h3>
+    <div class="card">
+        <label>Elemento a repasar:</label><br>
+        <select id="repasoSelect" style="width: 100%; margin: 10px 0"></select><br>
+        <label>Método:</label>
+        <select id="repasoTipo">
+            <option value="espaciado">Espaciado (Fijo)</option>
+            <option value="personalizado">Personalizado (Editable)</option>
+        </select>
+        <button class="btn-add" onclick="crearRepaso()" style="width:100%; margin-top:10px">Crear Ciclo Completo (8 Fases)</button>
+    </div>
+
+    <h4>📅 Próximos Repasos (Actual y Siguiente)</h4>
+    <div id="listaRepasos" class="card"></div>
+
+    <h4>📜 Historial de Repasos Realizados</h4>
+    <div id="histRepaso" class="card"></div>
+</section>
+
+<script>
+/* ================= LÓGICA INTEGRA DE GEMMI 1.3.1 ================= */
+let D = JSON.parse(localStorage.getItem("DATA")) || { 
+  tareas:[], cursos:[], repasos:[], histComprension:[], histRepaso:[], concentracion:{}, timer:null, start:null
+}
+const save = () => {
+  localStorage.setItem("DATA", JSON.stringify(D));
+  syncAlertStateWithSW();
+  scheduleCapacitorNotifications();
+};
+
+function getLocalDateStr(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function show(id){ 
+  document.querySelectorAll("section").forEach(s=>s.classList.remove("active")) 
+  const target = document.getElementById(id);
+  if (target) target.classList.add("active");
+}
+
+/* TIMER */
+let int=null; if(D.timer)resumeTimer();
+function startTimer(){ if(D.timer)return; D.timer=true; D.start=Date.now(); int=setInterval(updateTimer,1000); save()}
+function resumeTimer(){int=setInterval(updateTimer,1000)}
+function stopTimer(){ 
+  if(!D.timer)return; 
+  let s=Math.floor((Date.now()-D.start)/1000); 
+  let k=getLocalDateStr(); 
+  D.concentracion[k]=(D.concentracion[k]||0)+s; 
+  D.timer=null; D.start=null; clearInterval(int); updateTimer(); save(); renderGrafica()
+}
+function resetTimer(){clearInterval(int); D.timer=null; D.start=null; updateTimer(); save()}
+function updateTimer(){ 
+  let d=D.timer?Math.floor((Date.now()-D.start)/1000):0; 
+  document.getElementById('timer').textContent=new Date(d*1000).toISOString().substr(11,8)
+}
+
+function renderGrafica(){ 
+  let grafica = document.getElementById('grafica');
+  grafica.innerHTML=""; let days=["L","M","X","J","V","S","D"]; let now=new Date(); 
+  days.forEach((d,i)=>{  
+    let day=new Date(now); day.setDate(now.getDate()-((now.getDay()+6)%7-i));  
+    let k=getLocalDateStr(day);  
+    let h=Math.min((D.concentracion[k]||0)/3600,12);  
+    grafica.innerHTML+=`<div style="font-size:12px; font-weight:bold">${d} (${h.toFixed(1)}h)</div><div class="bar" style="width:${h*8}%"></div>` 
+  })
+}
+
+/* TAREAS */
+function addTask(){ 
+  let tTitulo = document.getElementById('tTitulo'), tPrio = document.getElementById('tPrio'), tFecha = document.getElementById('tFecha');
+  let hoy=getLocalDateStr(); 
+  if(!tTitulo.value.trim()){alert("Escribe un título");return;}
+  if(tFecha.value && tFecha.value<hoy){alert("Fecha inválida");return}; 
+  D.tareas.push({id:Date.now(),t:tTitulo.value.trim(),p:tPrio.value,f:tFecha.value||hoy,st:"pend"}); 
+  tTitulo.value="";
+  save(); renderTasks(); renderInicio();
+}
+
+function renderTasks(){ 
+  let lp = document.getElementById('listaPend'), ld = document.getElementById('listaDone');
+  lp.innerHTML=""; ld.innerHTML=""; 
+  D.tareas.sort((a,b)=>["alta","media","baja"].indexOf(a.p)-["alta","media","baja"].indexOf(b.p)).forEach(t=>{  
+    let badgeClass = `badge-${t.p}`;
+    let h=`<div class="flex-between">
+            <span><strong>${escapeHtml(t.t)}</strong> <span class="badge ${badgeClass}">${escapeHtml(t.p)}</span> <br><small>${escapeHtml(t.f)}</small></span>
+            <div>
+                <button class="btn-check" onclick="doneTask(${t.id})">✔</button>
+                <button class="btn-del" onclick="delTask(${t.id})">🗑</button>
+            </div>
+           </div>`;  
+    if(t.st=="pend") lp.innerHTML+=`<div class="card">${h}</div>`;  
+    else ld.innerHTML+=`<div class="card" style="opacity:0.6"><strike>${escapeHtml(t.t)}</strike> <button class="btn-del" onclick="delTask(${t.id})">🗑</button></div>` 
+  })
+}
+function delTask(id){ D.tareas=D.tareas.filter(t=>t.id!=id); save(); renderTasks(); renderInicio()}
+function doneTask(id){ D.tareas.find(t=>t.id==id).st="done"; save(); renderTasks(); renderInicio()}
+
+/* COMPRENSIÓN */
+function addCurso(){ 
+    let cNombre = document.getElementById('cNombre');
+    if(!cNombre.value)return; 
+    D.cursos.push({id:Date.now(),n:cNombre.value,temas:[],nota:null}); 
+    cNombre.value=""; save(); renderCursos(); renderRepasoSelect()
+}
+
+function promedio(arr){ let v=arr.filter(x=>x!=null); return v.length?(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1):"-"}
+
+function renderCursos(){ 
+  let lc = document.getElementById('listaCursos');
+  lc.innerHTML=""; 
+  D.cursos.forEach(c=>{  
+    let tN=c.temas.map(t=>t.subs.length?promedio(t.subs.map(s=>s.nota)):t.nota); let pC=tN.length?promedio(tN):c.nota;  
+    lc.innerHTML+=`<div class="card">
+        <div class="flex-between">
+            <b><i class="fas fa-graduation-cap"></i> ${escapeHtml(c.n)}</b> <span>Prom: ${pC}</span>
+            <div>
+                <button class="btn-add" onclick="addTema(${c.id})">+ Tema</button> 
+                <button class="btn-eval" onclick="evalCurso(${c.id})">⭐ Eval</button> 
+                <button class="btn-del" onclick="delCurso(${c.id})">🗑</button>
+            </div>
+        </div>
+    ${c.temas.map(t=>{ 
+      let pT=t.subs.length?promedio(t.subs.map(s=>s.nota)):t.nota;
+      return `<div style="margin-left:20px; border-left: 3px solid var(--primary); padding-left: 15px; margin-top:10px">
+      <div class="flex-between">
+          <span>– ${escapeHtml(t.n)} (${pT})</span>
+          <div>
+            <button class="btn-add" style="padding:2px 8px" onclick="addSub(${c.id},${t.id})">+ Sub</button> 
+            <button class="btn-eval" style="padding:2px 8px" onclick="evalTema(${c.id},${t.id})">⭐</button> 
+            <button class="btn-del" style="padding:2px 8px" onclick="delTema(${c.id},${t.id})">🗑</button>
+          </div>
+      </div>
+      ${t.subs.map(s=>`<div class="flex-between" style="margin-left:20px; font-size:0.9em">• ${escapeHtml(s.n)} (${s.nota??"-"}) 
+        <div>
+            <button class="btn-eval" style="padding:2px 5px" onclick="evalSub(${c.id},${t.id},${s.id})">⭐</button> 
+            <button class="btn-del" style="padding:2px 5px" onclick="delSub(${c.id},${t.id},${s.id})">🗑</button>
+        </div>
+      </div>`).join("")}
+      </div>`}).join("")}</div>` 
+  })
+}
+
+function addTema(cid){ let n=prompt("Tema"); if(n) D.cursos.find(c=>c.id==cid).temas.push({id:Date.now(),n,subs:[],nota:null}); save(); renderCursos()}
+function addSub(cid,tid){ let n=prompt("Subtema"); if(n) D.cursos.find(c=>c.id==cid).temas.find(t=>t.id==tid).subs.push({id:Date.now(),n,nota:null}); save(); renderCursos()}
+
+function evalCurso(cid){ let n=+prompt("Nota 1-10"); if(!n)return; let c=D.cursos.find(c=>c.id==cid); c.nota=n; registrarHistComp(c.n, n); save(); renderCursos(); renderRepasoSelect()}
+function evalTema(cid,tid){ let n=+prompt("Nota 1-10"); if(!n)return; let c=D.cursos.find(c=>c.id==cid); let t=c.temas.find(t=>t.id==tid); t.nota=n; registrarHistComp(`${c.n} > ${t.n}`, n); save(); renderCursos(); renderRepasoSelect()}
+function evalSub(cid,tid,sid){ let n=+prompt("Nota 1-10"); if(!n)return; let c=D.cursos.find(c=>c.id==cid); let t=c.temas.find(t=>t.id==tid); let s=t.subs.find(s=>s.id==sid); s.nota=n; registrarHistComp(`${c.n} > ${t.n} > ${s.n}`, n); save(); renderCursos(); renderRepasoSelect()}
+
+function registrarHistComp(r, n){ D.histComprension.unshift({f:new Date().toLocaleString(), ruta:r, nota:n}); renderHistComp()}
+function renderHistComp(){ 
+    document.getElementById('histComprension').innerHTML = D.histComprension.map((h,i)=>`<div class="flex-between" style="border-bottom:1px solid #eee; padding:5px"><span><small>${escapeHtml(h.f)}</small> <b>${escapeHtml(h.ruta)}</b> (${escapeHtml(h.nota)})</span><button class="btn-del" onclick="D.histComprension.splice(${i},1);save();renderHistComp()">X</button></div>`).join("")
+}
+
+function delCurso(id){D.cursos=D.cursos.filter(c=>c.id!=id);save();renderCursos();renderRepasoSelect()}
+function delTema(cid,tid){let c=D.cursos.find(c=>c.id==cid); c.temas=c.temas.filter(t=>t.id!=tid); save();renderCursos()}
+function delSub(cid,tid,sid){let t=D.cursos.find(c=>c.id==cid).temas.find(t=>t.id==tid); t.subs=t.subs.filter(s=>s.id!=sid); save();renderCursos()}
+
+/* REPASOS */
+function renderRepasoSelect(){ 
+  let sel = document.getElementById('repasoSelect');
+  sel.innerHTML="<option value=''>-- Selecciona un item evaluado --</option>"; 
+  D.cursos.forEach(c=>{  
+    if(c.nota!==null) sel.innerHTML+=`<option value="${escapeHtml(c.n)}">${escapeHtml(c.n)}</option>`;  
+    c.temas.forEach(t=>{   
+      if(t.nota!==null) sel.innerHTML+=`<option value="${escapeHtml(c.n)} > ${escapeHtml(t.n)}">${escapeHtml(c.n)} > ${escapeHtml(t.n)}</option>`;   
+      t.subs.forEach(s=>{    
+        if(s.nota!==null) sel.innerHTML+=`<option value="${escapeHtml(c.n)} > ${escapeHtml(t.n)} > ${escapeHtml(s.n)}">${escapeHtml(c.n)} > ${escapeHtml(t.n)} > ${escapeHtml(s.n)}</option>`   
+      })  
+    }) 
+  })
+}
+
+function crearRepaso(){ 
+  let ruta=document.getElementById('repasoSelect').value; if(!ruta) return;
+  let tipo=document.getElementById('repasoTipo').value;
+  let intervalos = [0, 2, 4, 7, 14, 30, 60, 120]; 
+  let fechas = intervalos.map(d => {
+      let f = new Date(); f.setDate(f.getDate() + d);
+      return getLocalDateStr(f);
+  });
+  D.repasos.push({id: Date.now(), ruta, tipo, fechas, faseActual: 1, notaTemp: null});
+  save(); renderRepasos(); renderInicio();
+}
+
+function renderRepasos(){
+  let lr = document.getElementById('listaRepasos');
+  lr.innerHTML="";
+  D.repasos.forEach((r)=>{
+    for(let i = 0; i < 2 && i < r.fechas.length; i++){
+      let esActual = (i === 0);
+      let estilo = !esActual ? 'opacity: 0.5; border-left: 4px solid #999' : 'border-left: 4px solid var(--success)';
+      lr.innerHTML += `
+      <div class="card flex-between" style="${estilo}">
+        <div>
+          <b>${escapeHtml(r.ruta)}</b> <span class="badge" style="background:var(--info); color:white">Fase ${r.faseActual + i}/8</span><br>
+          <input type="date" value="${escapeHtml(r.fechas[i])}" ${!esActual || r.tipo!=='personalizado' ? 'readonly' : ''} 
+            onchange="actualizarFechaRepaso(${r.id}, ${i}, this.value)">
+          ${esActual && r.notaTemp ? `<br><span style="color:var(--primary); font-size:12px">Nota: ${escapeHtml(r.notaTemp)} (Click en Check para guardar)</span>` : ''}
+        </div>
+        <div>
+          ${esActual ? `
+            <button class="btn-eval" onclick="evaluarFase(${r.id})">⭐ Eval</button>
+            <button class="btn-check" onclick="confirmarFase(${r.id})">✔ Check</button>
+          ` : ''}
+          <button class="btn-del" onclick="delRepaso(${r.id})">🗑</button>
+        </div>
+      </div>`;
+    }
+  });
+}
+
+function actualizarFechaRepaso(id, idx, val){
+    let r = D.repasos.find(rp => rp.id === id);
+    r.fechas[idx] = val; save();
+}
+
+function evaluarFase(id){
+  let r = D.repasos.find(rp => rp.id === id);
+  let n = prompt("Nota de Retención (1-10):", "10");
+  if(n){ r.notaTemp = n; save(); renderRepasos(); }
+}
+
+function confirmarFase(id){
+  let idx = D.repasos.findIndex(r => r.id === id);
+  let r = D.repasos[idx];
+  if(!r.notaTemp){ alert("Primero pulsa 'Eval'"); return; }
+  D.histRepaso.unshift({ruta: r.ruta, nota: r.notaTemp, fechaReal: new Date().toLocaleString(), faseNombre: `Fase ${r.faseActual}`});
+  r.fechas.shift(); r.faseActual++; r.notaTemp = null;
+  if(r.fechas.length === 0) D.repasos.splice(idx, 1);
+  save(); renderRepasos(); renderHistRep(); renderInicio();
+}
+
+function renderHistRep(){
+  let hr = document.getElementById('histRepaso');
+  hr.innerHTML = D.histRepaso.length ? "" : "<small>No hay repasos completados</small>";
+  D.histRepaso.forEach((h, i)=>{
+    hr.innerHTML += `<div class="flex-between" style="border-bottom: 1px solid #eee; padding: 10px 0">
+      <div><strong>${escapeHtml(h.ruta)}</strong> <span style="color:var(--success)">(Nota: ${escapeHtml(h.nota)})</span><br><small>${escapeHtml(h.faseNombre)} | ${escapeHtml(h.fechaReal)}</small></div>
+      <button class="btn-del" onclick="D.histRepaso.splice(${i},1);save();renderHistRep()">🗑</button>
+    </div>`;
+  });
+}
+
+function delRepaso(id){ if(confirm("¿Eliminar ciclo?")) { D.repasos=D.repasos.filter(r=>r.id!=id); save(); renderRepasos(); renderInicio(); }}
+
+/* INICIO */
+function renderInicio(){ 
+  let it = document.getElementById('inicioTareas'), ir = document.getElementById('inicioRepasos');
+  it.innerHTML=""; 
+  D.tareas.filter(t=>t.p=="alta"&&t.st=="pend").forEach(t=>it.innerHTML+=`<div class="card" style="border-left:4px solid var(--danger)">• ${escapeHtml(t.t)}</div>`);
+  ir.innerHTML=""; 
+  let hoy=getLocalDateStr(); 
+  D.repasos.forEach(r=>{ if(r.fechas[0] <= hoy) ir.innerHTML+=`<div class="card" style="border-left:4px solid var(--info)">• ${escapeHtml(r.ruta)} (Fase ${r.faseActual})</div>` });
+  renderFloatingAlerts();
+}
+
+/* ================= ALERTAS FLOTANTES + CICLO 5H + NOTIFICACIONES ================= */
+const ALERT_STORAGE_KEY = 'GEMMI_ALERT_STATE_V1';
+const FIVE_HOURS_MS = 5 * 60 * 60 * 1000;
+let alertExpanded = { urgentes: false, repasos: false };
+
+function getAlertState() {
+  try {
+    return JSON.parse(localStorage.getItem(ALERT_STORAGE_KEY)) || {
+      lastCycleAt: 0,
+      dismissedUrgentesCycle: null,
+      dismissedRepasosCycle: null
+    };
+  } catch {
+    return { lastCycleAt: 0, dismissedUrgentesCycle: null, dismissedRepasosCycle: null };
+  }
+}
+
+function saveAlertState(state) {
+  localStorage.setItem(ALERT_STORAGE_KEY, JSON.stringify(state));
+}
+
+function isQuietHours(date = new Date()) {
+  const h = date.getHours();
+  return h >= 23 || h < 7; // 11:00 p.m. a 7:00 a.m.
+}
+
+function getUrgentTasks() {
+  return D.tareas.filter(t => t.p === 'alta' && t.st === 'pend');
+}
+
+function getTodayReviews() {
+  const hoy = getLocalDateStr();
+  return D.repasos.filter(r => r.fechas && r.fechas.length > 0 && r.fechas[0] <= hoy);
+}
+
+function toggleAlertExpand(type) {
+  alertExpanded[type] = !alertExpanded[type];
+  renderFloatingAlerts();
+}
+
+function dismissAlert(event, type) {
+  event.stopPropagation();
+  const state = getAlertState();
+  if (type === 'urgentes') state.dismissedUrgentesCycle = state.lastCycleAt;
+  if (type === 'repasos') state.dismissedRepasosCycle = state.lastCycleAt;
+  saveAlertState(state);
+  alertExpanded[type] = false;
+  renderFloatingAlerts();
+}
+
+function renderFloatingAlerts() {
+  const container = document.getElementById('floatingAlerts');
+  if (!container) return;
+
+  const state = getAlertState();
+  const urgentes = getUrgentTasks();
+  const repasos = getTodayReviews();
+
+  let html = '';
+
+  if (urgentes.length > 0 && state.dismissedUrgentesCycle !== state.lastCycleAt) {
+    const isExp = alertExpanded.urgentes;
+    html += `
+      <div class="alert-pill urgentes ${isExp ? 'expanded' : ''}">
+        <div class="alert-pill-header" onclick="toggleAlertExpand('urgentes')">
+          <div class="alert-pill-title">
+            <i class="fas fa-exclamation-triangle alert-icon"></i>
+            <span>Tareas urgentes</span>
+            <span class="alert-count">${urgentes.length}</span>
+          </div>
+          <div class="alert-actions">
+            <i class="fas fa-chevron-down alert-chevron"></i>
+            <button class="alert-close" title="Cerrar hasta el próximo ciclo" onclick="dismissAlert(event, 'urgentes')">&times;</button>
+          </div>
+        </div>
+        <div class="alert-pill-body">
+          <ul class="alert-list">
+            ${urgentes.map(t => `
+              <li class="alert-item" onclick="show('tareas')">
+                <span>${escapeHtml(t.t)}</span>
+                <small>${escapeHtml(t.f || '')}</small>
+              </li>
+            `).join('')}
+          </ul>
+        </div>
+      </div>`;
+  }
+
+  if (repasos.length > 0 && state.dismissedRepasosCycle !== state.lastCycleAt) {
+    const isExp = alertExpanded.repasos;
+    html += `
+      <div class="alert-pill repasos ${isExp ? 'expanded' : ''}">
+        <div class="alert-pill-header" onclick="toggleAlertExpand('repasos')">
+          <div class="alert-pill-title">
+            <i class="fas fa-redo alert-icon"></i>
+            <span>Repasos de hoy</span>
+            <span class="alert-count">${repasos.length}</span>
+          </div>
+          <div class="alert-actions">
+            <i class="fas fa-chevron-down alert-chevron"></i>
+            <button class="alert-close" title="Cerrar hasta el próximo ciclo" onclick="dismissAlert(event, 'repasos')">&times;</button>
+          </div>
+        </div>
+        <div class="alert-pill-body">
+          <ul class="alert-list">
+            ${repasos.map(r => `
+              <li class="alert-item" onclick="show('repasos')">
+                <span>${escapeHtml(r.ruta)}</span>
+                <small>Fase ${r.faseActual}/8</small>
+              </li>
+            `).join('')}
+          </ul>
+        </div>
+      </div>`;
+  }
+
+  container.innerHTML = html;
+}
+
+function buildNotificationPayload() {
+  return {
+    urgentes: getUrgentTasks().map(t => t.t),
+    repasos: getTodayReviews().map(r => `${r.ruta} (Fase ${r.faseActual}/8)`),
+    lastNotifiedAt: Date.now()
+  };
+}
+
+async function syncAlertStateWithSW() {
+  if (!('serviceWorker' in navigator)) return;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    if (reg.active) {
+      reg.active.postMessage({
+        type: 'SYNC_ALERT_STATE',
+        payload: buildNotificationPayload()
+      });
+    }
+  } catch (e) {}
+}
+
+async function sendBrowserCycleNotifications() {
+  if (isQuietHours()) return;
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+
+  const payload = buildNotificationPayload();
+  if (payload.urgentes.length === 0 && payload.repasos.length === 0) return;
+
+  if ('serviceWorker' in navigator) {
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      if (reg.active) {
+        reg.active.postMessage({
+          type: 'SHOW_CYCLE_NOTIFICATIONS',
+          payload
+        });
+        return;
+      }
+    } catch (e) {}
+  }
+
+  if (payload.urgentes.length > 0) {
+    new Notification(`Tareas urgentes (${payload.urgentes.length})`, {
+      body: payload.urgentes.slice(0, 3).join(', '),
+      tag: 'tareas-urgentes',
+      renotify: true
+    });
+  }
+  if (payload.repasos.length > 0) {
+    new Notification(`Repasos de hoy (${payload.repasos.length})`, {
+      body: payload.repasos.slice(0, 3).join(', '),
+      tag: 'repasos-hoy',
+      renotify: true
+    });
+  }
+}
+
+function checkFiveHourCycle() {
+  const state = getAlertState();
+  const now = Date.now();
+
+  if (state.lastCycleAt === 0) {
+    state.lastCycleAt = now;
+    saveAlertState(state);
+    renderFloatingAlerts();
+    if (!isQuietHours()) sendBrowserCycleNotifications();
+    return;
+  }
+
+  if (!isQuietHours() && (now - state.lastCycleAt >= FIVE_HOURS_MS)) {
+    state.lastCycleAt = now;
+    saveAlertState(state);
+    renderFloatingAlerts();
+    sendBrowserCycleNotifications();
+  }
+}
+
+function updateNotifyButton() {
+  const btn = document.getElementById('btnNotifyPerm');
+  if (!btn) return;
+  if ('Notification' in window && Notification.permission !== 'granted') {
+    btn.style.display = 'inline-block';
+  } else {
+    btn.style.display = 'none';
+  }
+}
+
+async function solicitarPermisoNotificaciones() {
+  if (isNativeCapacitor() && getLocalNotifPlugin()) {
+    const res = await getLocalNotifPlugin().requestPermissions();
+    if (res.display === 'granted') {
+      const btn = document.getElementById('btnNotifyPerm');
+      if (btn) btn.style.display = 'none';
+      await scheduleCapacitorNotifications();
+    }
+    return;
+  }
+  if (!('Notification' in window)) {
+    alert('Este navegador no soporta notificaciones.');
+    return;
+  }
+  const perm = await Notification.requestPermission();
+  updateNotifyButton();
+  if (perm === 'granted') {
+    await syncAlertStateWithSW();
+  scheduleCapacitorNotifications();
+    sendBrowserCycleNotifications();
+  }
+}
+
+async function initPWA() {
+  const params = new URLSearchParams(window.location.search);
+  const sec = params.get('sec');
+  if (sec && ['inicio', 'tareas', 'comprension', 'repasos'].includes(sec)) {
+    show(sec);
+  }
+
+  updateNotifyButton();
+
+  if ('serviceWorker' in navigator) {
+    try {
+      const reg = await navigator.serviceWorker.register('./sw.js');
+      navigator.serviceWorker.addEventListener('message', (event) => {
+        if (event.data?.type === 'OPEN_SECTION' && event.data.section) {
+          show(event.data.section);
+        }
+      });
+      await syncAlertStateWithSW();
+  scheduleCapacitorNotifications();
+
+      if ('periodicSync' in reg) {
+        try {
+          const status = await navigator.permissions.query({ name: 'periodic-background-sync' });
+          if (status.state === 'granted') {
+            await reg.periodicSync.register('estudio-5h-check', {
+              minInterval: FIVE_HOURS_MS
+            });
+          }
+        } catch (e) {}
+      }
+    } catch (e) {
+      console.warn('Service Worker no registrado:', e);
+    }
+  }
+
+  await initCapacitorNotifications();
+  checkFiveHourCycle();
+  setInterval(checkFiveHourCycle, 60 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      await initCapacitorNotifications();
+  checkFiveHourCycle();
+    }
+  });
+}
+
+
+/* ================= CAPACITOR NATIVE LOCAL NOTIFICATIONS ================= */
+function isNativeCapacitor() {
+  return !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+}
+
+function getLocalNotifPlugin() {
+  return window.Capacitor?.Plugins?.LocalNotifications || null;
+}
+
+function computeNextValidCycleDates(count = 6) {
+  const dates = [];
+  let t = Date.now() + FIVE_HOURS_MS;
+  let guard = 0;
+  while (dates.length < count && guard < 40) {
+    guard++;
+    const d = new Date(t);
+    if (!isQuietHours(d)) {
+      dates.push(d);
+      t += FIVE_HOURS_MS;
+    } else {
+      // Saltar al inicio de las 7:00 a.m. si cae en franja silenciosa (23:00 - 07:00)
+      const nextMorning = new Date(d);
+      if (d.getHours() >= 23) nextMorning.setDate(nextMorning.getDate() + 1);
+      nextMorning.setHours(7, 0, 0, 0);
+      t = nextMorning.getTime();
+    }
+  }
+  return dates;
+}
+
+async function scheduleCapacitorNotifications() {
+  const LocalNotifications = getLocalNotifPlugin();
+  if (!isNativeCapacitor() || !LocalNotifications) return;
+
+  try {
+    const perm = await LocalNotifications.checkPermissions();
+    if (perm.display !== 'granted') return;
+
+    // Cancelar programaciones previas (IDs fijos 1001..1010 y 2001..2010)
+    const idsToCancel = [];
+    for (let i = 1; i <= 10; i++) {
+      idsToCancel.push({ id: 1000 + i }, { id: 2000 + i });
+    }
+    await LocalNotifications.cancel({ notifications: idsToCancel });
+
+    const urgentes = getUrgentTasks();
+    const repasos = getTodayReviews();
+    if (urgentes.length === 0 && repasos.length === 0) return;
+
+    const cycleDates = computeNextValidCycleDates(6);
+    const toSchedule = [];
+
+    cycleDates.forEach((atDate) => {
+      if (urgentes.length > 0) {
+        toSchedule.push({
+          id: 1001, // Mismo ID para reemplazar notificación anterior sin apilar
+          title: `Tareas urgentes (${urgentes.length})`,
+          body: urgentes.slice(0, 3).map(t => t.t).join(', ') + (urgentes.length > 3 ? '...' : ''),
+          schedule: { at: atDate, allowWhileIdle: true },
+          extra: { section: 'tareas' }
+        });
+      }
+      if (repasos.length > 0) {
+        toSchedule.push({
+          id: 2001, // Mismo ID para reemplazar notificación anterior sin apilar
+          title: `Repasos de hoy (${repasos.length})`,
+          body: repasos.slice(0, 3).map(r => r.ruta).join(', ') + (repasos.length > 3 ? '...' : ''),
+          schedule: { at: atDate, allowWhileIdle: true },
+          extra: { section: 'repasos' }
+        });
+      }
+    });
+
+    // Nota: usar IDs distintos por horario si se quiere múltiples disparos futuros;
+    // cada notificación nueva reemplaza visualmente usando group/tag o mismo ID en el ciclo actual.
+    // Ajustamos IDs únicos por slot pero con group para agrupar/reemplazar limpio en Android:
+    const finalSchedule = [];
+    cycleDates.forEach((atDate, idx) => {
+      if (urgentes.length > 0) {
+        finalSchedule.push({
+          id: 1001 + idx,
+          title: `Tareas urgentes (${urgentes.length})`,
+          body: urgentes.slice(0, 3).map(t => t.t).join(', ') + (urgentes.length > 3 ? '...' : ''),
+          schedule: { at: atDate, allowWhileIdle: true },
+          group: 'tareas-urgentes',
+          extra: { section: 'tareas' }
+        });
+      }
+      if (repasos.length > 0) {
+        finalSchedule.push({
+          id: 2001 + idx,
+          title: `Repasos de hoy (${repasos.length})`,
+          body: repasos.slice(0, 3).map(r => r.ruta).join(', ') + (repasos.length > 3 ? '...' : ''),
+          schedule: { at: atDate, allowWhileIdle: true },
+          group: 'repasos-hoy',
+          extra: { section: 'repasos' }
+        });
+      }
+    });
+
+    if (finalSchedule.length > 0) {
+      await LocalNotifications.schedule({ notifications: finalSchedule });
+    }
+  } catch (e) {
+    console.warn('Error programando notificaciones Capacitor:', e);
+  }
+}
+
+async function initCapacitorNotifications() {
+  const LocalNotifications = getLocalNotifPlugin();
+  if (!isNativeCapacitor() || !LocalNotifications) return;
+
+  try {
+    await LocalNotifications.addListener('localNotificationActionPerformed', (action) => {
+      const sec = action.notification?.extra?.section;
+      if (sec) show(sec);
+    });
+    const perm = await LocalNotifications.checkPermissions();
+    if (perm.display !== 'granted') {
+      const btn = document.getElementById('btnNotifyPerm');
+      if (btn) btn.style.display = 'inline-block';
+    } else {
+      await scheduleCapacitorNotifications();
+    }
+  } catch (e) {}
+}
+
+/* INIT */
+renderTasks(); renderCursos(); renderRepasoSelect(); renderRepasos(); renderHistComp(); renderHistRep(); renderInicio(); renderGrafica();
+initPWA();
+</script>
+</body>
+</html>
