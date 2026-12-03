@@ -845,7 +845,7 @@ async function initPWA() {
   await initCapacitorNotifications();
   checkFiveHourCycle();
   setInterval(checkFiveHourCycle, 60 * 1000);
-  document.addEventListener('visibilitychange', () => {
+  document.addEventListener('visibilitychange', async () => {
     if (document.visibilityState === 'visible') {
       await initCapacitorNotifications();
   checkFiveHourCycle();
@@ -904,32 +904,6 @@ async function scheduleCapacitorNotifications() {
     if (urgentes.length === 0 && repasos.length === 0) return;
 
     const cycleDates = computeNextValidCycleDates(6);
-    const toSchedule = [];
-
-    cycleDates.forEach((atDate) => {
-      if (urgentes.length > 0) {
-        toSchedule.push({
-          id: 1001, // Mismo ID para reemplazar notificación anterior sin apilar
-          title: `Tareas urgentes (${urgentes.length})`,
-          body: urgentes.slice(0, 3).map(t => t.t).join(', ') + (urgentes.length > 3 ? '...' : ''),
-          schedule: { at: atDate, allowWhileIdle: true },
-          extra: { section: 'tareas' }
-        });
-      }
-      if (repasos.length > 0) {
-        toSchedule.push({
-          id: 2001, // Mismo ID para reemplazar notificación anterior sin apilar
-          title: `Repasos de hoy (${repasos.length})`,
-          body: repasos.slice(0, 3).map(r => r.ruta).join(', ') + (repasos.length > 3 ? '...' : ''),
-          schedule: { at: atDate, allowWhileIdle: true },
-          extra: { section: 'repasos' }
-        });
-      }
-    });
-
-    // Nota: usar IDs distintos por horario si se quiere múltiples disparos futuros;
-    // cada notificación nueva reemplaza visualmente usando group/tag o mismo ID en el ciclo actual.
-    // Ajustamos IDs únicos por slot pero con group para agrupar/reemplazar limpio en Android:
     const finalSchedule = [];
     cycleDates.forEach((atDate, idx) => {
       if (urgentes.length > 0) {
