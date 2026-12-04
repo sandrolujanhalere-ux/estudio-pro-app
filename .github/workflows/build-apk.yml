@@ -27,6 +27,23 @@ jobs:
         run: |
           npm install
           npx cap add android
+          python3 - << 'PYEOF'
+          p = "android/app/src/main/AndroidManifest.xml"
+          with open(p, "r", encoding="utf-8") as f:
+              xml = f.read()
+          perms = [
+              "android.permission.POST_NOTIFICATIONS",
+              "android.permission.SCHEDULE_EXACT_ALARM",
+              "android.permission.USE_EXACT_ALARM",
+              "android.permission.WAKE_LOCK",
+              "android.permission.RECEIVE_BOOT_COMPLETED"
+          ]
+          inject = "\n".join([f'    <uses-permission android:name="{perm}" />' for perm in perms if perm not in xml])
+          if inject:
+              xml = xml.replace("<application", inject + "\n    <application", 1)
+          with open(p, "w", encoding="utf-8") as f:
+              f.write(xml)
+          PYEOF
           npx cap sync android
 
       - name: Compilar APK Debug
