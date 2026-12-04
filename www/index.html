@@ -258,6 +258,9 @@
     <button id="btnNotifyPerm" onclick="solicitarPermisoNotificaciones()" style="display:none">
         <i class="fas fa-bell"></i> Activar avisos
     </button>
+    <button id="btnTestNotif" onclick="probarNotificacionExterna()" style="display:none; background:rgba(76,201,240,0.92); color:#fff;">
+        <i class="fas fa-vial"></i> Probar aviso (5s)
+    </button>
 </nav>
 
 <section id="inicio" class="active">
@@ -345,6 +348,49 @@ function getLocalDateStr(date = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
+
+function diffDays(dateStrA, dateStrB) {
+  const [ya, ma, da] = dateStrA.split('-').map(Number);
+  const [yb, mb, db] = dateStrB.split('-').map(Number);
+  const a = Date.UTC(ya, ma - 1, da);
+  const b = Date.UTC(yb, mb - 1, db);
+  return Math.round((a - b) / 86400000);
+}
+
+function escalarPrioridades() {
+  const hoy = getLocalDateStr();
+  let changed = false;
+  D.tareas.forEach(t => {
+    if (!t.creada) {
+      t.creada = t.id ? getLocalDateStr(new Date(Number(t.id))) : hoy;
+      changed = true;
+    }
+    if (t.st !== 'pend' || !t.f) return;
+    const diasDesdeCreacion = diffDays(hoy, t.creada);
+    if (diasDesdeCreacion < 1) return; // Solo escala al pasar al menos 1 día
+
+    const diasRestantes = diffDays(t.f, hoy);
+    if (t.p === 'baja') {
+      if (diasRestantes <= 2) {
+        t.p = 'alta';
+        changed = true;
+      } else if (diasRestantes <= 7) {
+        t.p = 'media';
+        changed = true;
+      }
+    } else if (t.p === 'media') {
+      if (diasRestantes <= 2) {
+        t.p = 'alta';
+        changed = true;
+      }
+    }
+  });
+  if (changed) {
+    localStorage.setItem("DATA", JSON.stringify(D));
+  }
+  return changed;
+}
+
 function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -394,7 +440,7 @@ function addTask(){
   let hoy=getLocalDateStr(); 
   if(!tTitulo.value.trim()){alert("Escribe un título");return;}
   if(tFecha.value && tFecha.value<hoy){alert("Fecha inválida");return}; 
-  D.tareas.push({id:Date.now(),t:tTitulo.value.trim(),p:tPrio.value,f:tFecha.value||hoy,st:"pend"}); 
+  D.tareas.push({id:Date.now(),t:tTitulo.value.trim(),p:tPrio.value,f:tFecha.value||hoy,creada:hoy,st:"pend"}); 
   tTitulo.value="";
   save(); renderTasks(); renderInicio();
 }
@@ -580,7 +626,7 @@ function renderInicio(){
 
 /* ================= ALERTAS FLOTANTES + CICLO 5H + NOTIFICACIONES ================= */
 const ALERT_STORAGE_KEY = 'GEMMI_ALERT_STATE_V1';
-const FIVE_HOURS_MS = 5 * 60 * 60 * 1000;
+const FIVE_HOURS_MS = 3 * 60 * 60 * 1000;
 let alertExpanded = { urgentes: false, repasos: false };
 
 function getAlertState() {
@@ -777,10 +823,13 @@ function checkFiveHourCycle() {
 function updateNotifyButton() {
   const btn = document.getElementById('btnNotifyPerm');
   if (!btn) return;
+  const btnTest = document.getElementById('btnTestNotif');
   if ('Notification' in window && Notification.permission !== 'granted') {
     btn.style.display = 'inline-block';
+    if (btnTest) btnTest.style.display = 'none';
   } else {
     btn.style.display = 'none';
+    if (btnTest && 'Notification' in window && Notification.permission === 'granted') btnTest.style.display = 'inline-block';
   }
 }
 
@@ -789,7 +838,9 @@ async function solicitarPermisoNotificaciones() {
     const res = await getLocalNotifPlugin().requestPermissions();
     if (res.display === 'granted') {
       const btn = document.getElementById('btnNotifyPerm');
+      const btnTest = document.getElementById('btnTestNotif');
       if (btn) btn.style.display = 'none';
+      if (btnTest) btnTest.style.display = 'inline-block';
       await scheduleCapacitorNotifications();
     }
     return;
@@ -847,6 +898,7 @@ async function initPWA() {
   setInterval(checkFiveHourCycle, 60 * 1000);
   document.addEventListener('visibilitychange', async () => {
     if (document.visibilityState === 'visible') {
+      if (escalarPrioridades()) { renderTasks(); renderInicio(); }
       await initCapacitorNotifications();
   checkFiveHourCycle();
     }
@@ -855,6 +907,8 @@ async function initPWA() {
 
 
 /* ================= CAPACITOR NATIVE LOCAL NOTIFICATIONS ================= */
+const CAP_CHANNEL_ID = 'estudio-alertas';
+
 function isNativeCapacitor() {
   return !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 }
@@ -863,18 +917,35 @@ function getLocalNotifPlugin() {
   return window.Capacitor?.Plugins?.LocalNotifications || null;
 }
 
-function computeNextValidCycleDates(count = 6) {
+async function ensureCapacitorChannel() {
+  const LocalNotifications = getLocalNotifPlugin();
+  if (!isNativeCapacitor() || !LocalNotifications || !LocalNotifications.createChannel) return;
+  try {
+    await LocalNotifications.createChannel({
+      id: CAP_CHANNEL_ID,
+      name: 'Alertas de Estudio',
+      description: 'Notificaciones cada 3 horas de tareas urgentes y repasos',
+      importance: 5,
+      visibility: 1,
+      sound: 'default',
+      vibration: true
+    });
+  } catch (e) {
+    console.warn('No se pudo crear el canal:', e);
+  }
+}
+
+function computeNextValidCycleDates(count = 8) {
   const dates = [];
   let t = Date.now() + FIVE_HOURS_MS;
   let guard = 0;
-  while (dates.length < count && guard < 40) {
+  while (dates.length < count && guard < 48) {
     guard++;
     const d = new Date(t);
     if (!isQuietHours(d)) {
       dates.push(d);
       t += FIVE_HOURS_MS;
     } else {
-      // Saltar al inicio de las 7:00 a.m. si cae en franja silenciosa (23:00 - 07:00)
       const nextMorning = new Date(d);
       if (d.getHours() >= 23) nextMorning.setDate(nextMorning.getDate() + 1);
       nextMorning.setHours(7, 0, 0, 0);
@@ -892,9 +963,18 @@ async function scheduleCapacitorNotifications() {
     const perm = await LocalNotifications.checkPermissions();
     if (perm.display !== 'granted') return;
 
-    // Cancelar programaciones previas (IDs fijos 1001..1010 y 2001..2010)
+    await ensureCapacitorChannel();
+
+    let useExact = false;
+    if (typeof LocalNotifications.checkExactNotificationSetting === 'function') {
+      try {
+        const exact = await LocalNotifications.checkExactNotificationSetting();
+        useExact = (exact.exact_alarm === 'granted');
+      } catch (e) {}
+    }
+
     const idsToCancel = [];
-    for (let i = 1; i <= 10; i++) {
+    for (let i = 1; i <= 12; i++) {
       idsToCancel.push({ id: 1000 + i }, { id: 2000 + i });
     }
     await LocalNotifications.cancel({ notifications: idsToCancel });
@@ -903,15 +983,17 @@ async function scheduleCapacitorNotifications() {
     const repasos = getTodayReviews();
     if (urgentes.length === 0 && repasos.length === 0) return;
 
-    const cycleDates = computeNextValidCycleDates(6);
+    const cycleDates = computeNextValidCycleDates(8);
     const finalSchedule = [];
+
     cycleDates.forEach((atDate, idx) => {
       if (urgentes.length > 0) {
         finalSchedule.push({
           id: 1001 + idx,
           title: `Tareas urgentes (${urgentes.length})`,
           body: urgentes.slice(0, 3).map(t => t.t).join(', ') + (urgentes.length > 3 ? '...' : ''),
-          schedule: { at: atDate, allowWhileIdle: true },
+          schedule: { at: atDate, allowWhileIdle: useExact },
+          channelId: CAP_CHANNEL_ID,
           group: 'tareas-urgentes',
           extra: { section: 'tareas' }
         });
@@ -921,7 +1003,8 @@ async function scheduleCapacitorNotifications() {
           id: 2001 + idx,
           title: `Repasos de hoy (${repasos.length})`,
           body: repasos.slice(0, 3).map(r => r.ruta).join(', ') + (repasos.length > 3 ? '...' : ''),
-          schedule: { at: atDate, allowWhileIdle: true },
+          schedule: { at: atDate, allowWhileIdle: useExact },
+          channelId: CAP_CHANNEL_ID,
           group: 'repasos-hoy',
           extra: { section: 'repasos' }
         });
@@ -936,26 +1019,66 @@ async function scheduleCapacitorNotifications() {
   }
 }
 
+async function probarNotificacionExterna() {
+  const urgentes = getUrgentTasks();
+  const repasos = getTodayReviews();
+  const cuerpo = urgentes.length
+    ? `Tareas urgentes (${urgentes.length}): ${urgentes.slice(0, 2).map(t => t.t).join(', ')}`
+    : repasos.length
+      ? `Repasos de hoy (${repasos.length}): ${repasos.slice(0, 2).map(r => r.ruta).join(', ')}`
+      : 'Prueba exitosa: las notificaciones externas están activas.';
+
+  if (isNativeCapacitor() && getLocalNotifPlugin()) {
+    const LocalNotifications = getLocalNotifPlugin();
+    await ensureCapacitorChannel();
+    await LocalNotifications.schedule({
+      notifications: [{
+        id: 9999,
+        title: 'Estudio Pro - Aviso activo',
+        body: cuerpo,
+        schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true },
+        channelId: CAP_CHANNEL_ID,
+        extra: { section: 'inicio' }
+      }]
+    });
+    alert('Listo: minimiza o cierra la app ahora. En 5 segundos aparecerá en tu pantalla de inicio/bloqueo.');
+    return;
+  }
+
+  if ('Notification' in window && Notification.permission === 'granted') {
+    setTimeout(() => {
+      new Notification('Estudio Pro - Aviso activo', { body: cuerpo, tag: 'test-aviso' });
+    }, 5000);
+    alert('Minimiza la ventana: el aviso saldrá en 5 segundos.');
+  }
+}
+
 async function initCapacitorNotifications() {
   const LocalNotifications = getLocalNotifPlugin();
   if (!isNativeCapacitor() || !LocalNotifications) return;
 
   try {
+    await ensureCapacitorChannel();
     await LocalNotifications.addListener('localNotificationActionPerformed', (action) => {
       const sec = action.notification?.extra?.section;
       if (sec) show(sec);
     });
     const perm = await LocalNotifications.checkPermissions();
+    const btnPerm = document.getElementById('btnNotifyPerm');
+    const btnTest = document.getElementById('btnTestNotif');
     if (perm.display !== 'granted') {
-      const btn = document.getElementById('btnNotifyPerm');
-      if (btn) btn.style.display = 'inline-block';
+      if (btnPerm) btnPerm.style.display = 'inline-block';
+      if (btnTest) btnTest.style.display = 'none';
     } else {
+      if (btnPerm) btnPerm.style.display = 'none';
+      if (btnTest) btnTest.style.display = 'inline-block';
       await scheduleCapacitorNotifications();
     }
   } catch (e) {}
 }
 
 /* INIT */
+escalarPrioridades();
 renderTasks(); renderCursos(); renderRepasoSelect(); renderRepasos(); renderHistComp(); renderHistRep(); renderInicio(); renderGrafica();
 initPWA();
 </script>
