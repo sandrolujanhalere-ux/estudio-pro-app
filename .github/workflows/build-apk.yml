@@ -23,26 +23,50 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Instalar dependencias y crear proyecto Android
+      - name: Instalar dependencias y configurar Android nativo
         run: |
           npm install
           npx cap add android
+          if [ -d "native-android" ]; then
+            cp -r native-android/java/* android/app/src/main/java/
+            cp -r native-android/res/* android/app/src/main/res/
+          fi
           python3 - << 'PYEOF'
-          p = "android/app/src/main/AndroidManifest.xml"
-          with open(p, "r", encoding="utf-8") as f:
+          import os
+          # 1. Permisos y servicio en AndroidManifest.xml
+          mp = "android/app/src/main/AndroidManifest.xml"
+          with open(mp, "r", encoding="utf-8") as f:
               xml = f.read()
           perms = [
               "android.permission.POST_NOTIFICATIONS",
               "android.permission.SCHEDULE_EXACT_ALARM",
               "android.permission.USE_EXACT_ALARM",
               "android.permission.WAKE_LOCK",
-              "android.permission.RECEIVE_BOOT_COMPLETED"
+              "android.permission.RECEIVE_BOOT_COMPLETED",
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_SPECIAL_USE"
           ]
           inject = "\n".join([f'    <uses-permission android:name="{perm}" />' for perm in perms if perm not in xml])
           if inject:
               xml = xml.replace("<application", inject + "\n    <application", 1)
-          with open(p, "w", encoding="utf-8") as f:
+          svc = '        <service android:name="com.estudiopro.app.TimerForegroundService" android:exported="false" android:foregroundServiceType="specialUse"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="timer" /></service>'
+          if "TimerForegroundService" not in xml:
+              xml = xml.replace("</application>", svc + "\n    </application>", 1)
+          with open(mp, "w", encoding="utf-8") as f:
               f.write(xml)
+
+          # 2. Registrar TimerNotificationPlugin en MainActivity.java
+          main_act = "android/app/src/main/java/com/estudiopro/app/MainActivity.java"
+          if os.path.exists(main_act):
+              with open(main_act, "r", encoding="utf-8") as f:
+                  ma = f.read()
+              if "TimerNotificationPlugin" not in ma:
+                  ma = ma.replace(
+                      "public class MainActivity extends BridgeActivity {}",
+                      "import android.os.Bundle;\n\npublic class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        registerPlugin(TimerNotificationPlugin.class);\n        super.onCreate(savedInstanceState);\n    }\n}"
+                  )
+              with open(main_act, "w", encoding="utf-8") as f:
+                  f.write(ma)
           PYEOF
           npx cap sync android
 
