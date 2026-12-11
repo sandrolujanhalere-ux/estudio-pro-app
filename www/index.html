@@ -408,16 +408,17 @@ function show(id){
 
 /* TIMER */
 let int=null; if(D.timer)resumeTimer();
-function startTimer(){ if(D.timer)return; D.timer=true; D.start=Date.now(); int=setInterval(updateTimer,1000); save()}
+function startTimer(){ if(D.timer)return; D.timer=true; D.start=Date.now(); int=setInterval(updateTimer,1000); save(); syncTimerToNative(false);}
 function resumeTimer(){int=setInterval(updateTimer,1000)}
 function stopTimer(){ 
   if(!D.timer)return; 
   let s=Math.floor((Date.now()-D.start)/1000); 
   let k=getLocalDateStr(); 
   D.concentracion[k]=(D.concentracion[k]||0)+s; 
-  D.timer=null; D.start=null; clearInterval(int); updateTimer(); save(); renderGrafica()
+  D.timer=null; D.start=null; clearInterval(int); updateTimer(); save(); renderGrafica();
+  syncTimerToNative(true);
 }
-function resetTimer(){clearInterval(int); D.timer=null; D.start=null; updateTimer(); save()}
+function resetTimer(){clearInterval(int); D.timer=null; D.start=null; updateTimer(); save(); syncTimerToNative(false);}
 function updateTimer(){ 
   let d=D.timer?Math.floor((Date.now()-D.start)/1000):0; 
   document.getElementById('timer').textContent=new Date(d*1000).toISOString().substr(11,8)
@@ -894,12 +895,14 @@ async function initPWA() {
   }
 
   await initCapacitorNotifications();
+  await initNativeTimerBridge();
   checkFiveHourCycle();
   setInterval(checkFiveHourCycle, 60 * 1000);
   document.addEventListener('visibilitychange', async () => {
     if (document.visibilityState === 'visible') {
       if (escalarPrioridades()) { renderTasks(); renderInicio(); }
       await initCapacitorNotifications();
+  await initNativeTimerBridge();
   checkFiveHourCycle();
     }
   });
@@ -1073,6 +1076,68 @@ async function initCapacitorNotifications() {
       if (btnPerm) btnPerm.style.display = 'none';
       if (btnTest) btnTest.style.display = 'inline-block';
       await scheduleCapacitorNotifications();
+    }
+  } catch (e) {}
+}
+
+
+/* ================= NATIVE TIMER NOTIFICATION BRIDGE ================= */
+function getTimerNotifPlugin() {
+  return window.Capacitor?.Plugins?.TimerNotification || null;
+}
+
+async function syncTimerToNative(isFinished = false) {
+  const plugin = getTimerNotifPlugin();
+  if (!isNativeCapacitor() || !plugin) return;
+  try {
+    await plugin.startTimerNotification({
+      isRunning: !!D.timer,
+      startTimeMs: D.start || 0,
+      isFinished: !!isFinished
+    });
+  } catch (e) {}
+}
+
+function applyNativeTimerState(data) {
+  if (!data) return;
+  let changed = false;
+  if (Array.isArray(data.pendingLogs) && data.pendingLogs.length > 0) {
+    data.pendingLogs.forEach(log => {
+      if (log && log.date && log.seconds > 0) {
+        D.concentracion[log.date] = (D.concentracion[log.date] || 0) + Number(log.seconds);
+        changed = true;
+      }
+    });
+  }
+  if (data.isRunning && data.startTimeMs > 0) {
+    D.timer = true;
+    D.start = Number(data.startTimeMs);
+    clearInterval(int);
+    int = setInterval(updateTimer, 1000);
+    changed = true;
+  } else if (!data.isRunning && D.timer) {
+    D.timer = null;
+    D.start = null;
+    clearInterval(int);
+    changed = true;
+  }
+  if (changed) {
+    localStorage.setItem("DATA", JSON.stringify(D));
+    updateTimer();
+    renderGrafica();
+  }
+}
+
+async function initNativeTimerBridge() {
+  const plugin = getTimerNotifPlugin();
+  if (!isNativeCapacitor() || !plugin) return;
+  try {
+    await plugin.addListener('timerAction', (data) => applyNativeTimerState(data));
+    const state = await plugin.syncFromNative();
+    if (state && (state.isRunning || (state.pendingLogs && state.pendingLogs.length > 0))) {
+      applyNativeTimerState(state);
+    } else if (D.timer && D.start) {
+      await syncTimerToNative(false);
     }
   } catch (e) {}
 }
